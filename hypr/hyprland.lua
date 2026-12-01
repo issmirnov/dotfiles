@@ -130,6 +130,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("webcord")
     -- Orca IDE; its agent daemon (orca-agents) starts with it. Added 2026-11-27.
     hl.exec_cmd("stably-orca")
+    -- Automation Chrome for hypr-cua's cdp_* tools: its own persistent profile with
+    -- DevTools on 127.0.0.1:9222, so agents read pages with the saved logins. It sits
+    -- on the hidden "cdp" workspace and never shows on a monitor. Added 2026-11-30.
+    hl.exec_cmd("[workspace name:cdp silent] $HOME/Projects/1.Personal/hypr-computer-use-mcp/bin/hypr-cua-chrome")
     hl.exec_cmd("systemctl --user import-environment DISPLAY WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP; systemctl --user start codex-desktop.service")
     -- Claude scratchpad (SUPER+C): a drop-down terminal on special:scratch.
     -- Spawned on-demand by ~/.dotfiles/hypr/scripts/hypr-scratch (not at boot),
