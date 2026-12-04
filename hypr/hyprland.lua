@@ -148,7 +148,13 @@ hl.on("hyprland.start", function()
     -- then (re)start the unit. The app still auto-detects the HDMI-A-2 panel by model
     -- and fullscreens on it. Logs -> `journalctl --user -u xeneon-edge`.
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP; systemctl --user reset-failed xeneon-edge.service; systemctl --user restart xeneon-edge.service")
-    hl.exec_cmd("hypridle")
+    -- hypridle's output goes to the user journal with timestamps, next to the
+    -- hypridle-action lines its commands write (see hypridle.conf):
+    --   journalctl --user -t hypridle -t hypridle-action --since today
+    -- The default level already logs each idle, resume and command it runs.
+    -- --verbose only adds event-loop TRACE lines, about 4 a second.
+    -- systemd-cat execs hypridle, so `pgrep -x hypridle` still finds it.
+    hl.exec_cmd("systemd-cat -t hypridle hypridle")
     hl.exec_cmd("noisetorch")                            -- RNN noise suppression
     hl.exec_cmd("wl-paste --watch cliphist store")       -- clipboard history (fixed)
     hl.exec_cmd("~/.dotfiles/hypr/scripts/clipsync start")  -- middle-click pastes your last copy (see clipsync below)
