@@ -7,7 +7,7 @@ Hyprland is configured in **Lua** (not the deprecated `hyprlang` `.conf` format)
 |------|---------|
 | `hyprland.lua` | Main config: monitors, per-monitor workspaces, keybinds, window rules, look & feel, animations, autostart. |
 | `hyprlock.conf` | Lock screen (still hyprlang `.conf` — hyprlock reads its own file). |
-| `hypridle.conf` | Idle → lock (5 min) / DPMS off (10 min). Still hyprlang `.conf`. |
+| `hypridle.conf` | Idle → lock (30 min) / DPMS off (60 min). Still hyprlang `.conf`. hypridle and each of its actions log to the user journal: `journalctl --user -t hypridle -t hypridle-action --since today`. |
 | `scripts/` | Helper scripts bound to keys (see below). |
 | `hyprsunset.conf` | Blue-light filter profiles (day 4500K / night 3200K). Read by `hyprsunset`. |
 | `xdph.conf` | `xdg-desktop-portal-hyprland` config (screencast). |
