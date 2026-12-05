@@ -74,6 +74,7 @@ Screenshots save to `~/Pictures/YYYY-MM-DD-HHMMSS.png` and copy to the clipboard
 | Keys | Action |
 |---|---|
 | `SUPER + L` | Lock screen (hyprlock) |
+| `SUPER + Escape` | Turn all screens on; works on the lock screen too. Any key press or mouse move also does it |
 | `SUPER + U` | Focus the urgent / last window |
 
 ---

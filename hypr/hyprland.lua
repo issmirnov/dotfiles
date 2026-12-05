@@ -270,6 +270,12 @@ hl.config({
         force_default_wallpaper    = -1,     -- disable the anime mascot wallpapers
         mouse_move_focuses_monitor = true,
         focus_on_activate          = false,  -- stop telegram etc. stealing focus
+        -- Turn every screen back on at the first key press or mouse move after a dpms
+        -- off from anyone (hypridle, an agent, a manual one), also under hyprlock,
+        -- which cannot finish an unlock while the screens are off. Added 2026-12-05
+        -- after two returns to a locked desk with all screens dark; see hypridle.conf.
+        key_press_enables_dpms     = true,
+        mouse_move_enables_dpms    = true,
     },
 
     ecosystem = {
@@ -315,6 +321,8 @@ hl.bind(mainMod .. " + Space",     hl.dsp.exec_cmd(menu))
 -- hl.bind(mainMod .. " + P",         hl.dsp.window.pseudo())                         -- DISABLED 2026-08-11: pseudotile made windows "quarter-size on half the screen"; unused
 hl.bind(mainMod .. " + J",         hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + L",         hl.dsp.exec_cmd("hyprlock"))
+-- SUPER+Escape: turn every screen on by hand. `locked` makes it work under hyprlock too.
+hl.bind(mainMod .. " + Escape",    hl.dsp.dpms("on"), { locked = true, description = "Turn all screens on" })
 hl.bind(mainMod .. " + U",         hl.dsp.focus({ urgent_or_last = true }))
 hl.bind(mainMod .. " + C",         hl.dsp.exec_cmd("~/.dotfiles/hypr/scripts/hypr-scratch"))  -- claude scratchpad (SUPER+C = Claude)
 -- SUPER+S: toggle special:stash, a general-purpose TILING scratch overlay. Move
