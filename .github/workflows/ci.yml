@@ -108,6 +108,16 @@ jobs:
       - name: Run bar chip tests
         run: bash i3/blocklets/tests/test_claude_peak.sh
 
+  # The Gemini usage chip's data path in i3/blocklets/ai_usage: parsing
+  # `agy usage --json`, finding agy under qs's minimal PATH, and the gray
+  # fallbacks. Uses a fake agy, so it needs only bash, jq and GNU date.
+  test-ai-usage-gemini:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Gemini usage tests
+        run: bash i3/blocklets/tests/test_gemini.sh
+
   # git/hooks/post-checkout, which post-merge and post-commit link to: a pull or
   # a branch switch that changes a watched file runs its command, and a file
   # checkout (`git checkout -- <file>`) runs nothing. Runs real git in a scratch

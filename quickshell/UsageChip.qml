@@ -3,7 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 
-// A Claude/Codex usage chip: shows the ai_usage blocklet text + color (like Blocklet.qml)
+// A Claude/Codex/Gemini usage chip: shows the ai_usage blocklet text + color (like Blocklet.qml)
 // and drops down a read-only popup with 5h + weekly meter bars, reset countdowns and the
 // weekly pace token. Popup mechanics (anchor, focus-grab dismiss, on-demand detail gated
 // on visibility) are cloned from StatChip.qml; detail JSON comes from `ai_usage __detail`.
@@ -11,8 +11,8 @@ import QtQuick
 // blocklet of its own; the ccflare primary gets a pastel fill, blocked standbys dim.
 Rectangle {
     id: chip
-    property string exec: "/home/vania/.dotfiles/i3/blocklets/ai_usage"
-    property string instance: ""            // -> BLOCK_INSTANCE ("claude:<acct>" | "codex")
+    property string exec: Quickshell.shellDir + "/../i3/blocklets/ai_usage"   // same script as ClaudePool
+    property string instance: ""            // -> BLOCK_INSTANCE ("claude:<acct>" | "codex" | "gemini")
     property int interval: 60000
     property var entry: null                // ClaudePool row (text,color,primary,blocked,worst,status); null = run own blocklet
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# i3blocks: Claude Code / Codex usage (5h + weekly), verbose with reset countdowns.
-# Provider via $BLOCK_INSTANCE (claude|codex).
+# i3blocks: Claude Code / Codex / Gemini usage (5h + weekly), verbose with reset countdowns.
+# Provider via $BLOCK_INSTANCE (claude|codex|gemini).
 #   claude -> better-ccflare fleet (all Anthropic accounts) via $CCFLARE_BASE/api/accounts;
 #            Bearer token read at runtime from ~/.config/ccflare/token (untracked, NOT in repo).
 #   codex  -> ChatGPT usage via the ~/.codex OAuth token read from $HOME.
+#   gemini -> Google Antigravity's Gemini quota from the agy CLI's own `agy usage --json`.
 #   __pool -> the claude fleet as JSON for quickshell's ClaudePool.qml (see render_pool).
 # No secrets are stored in this file — safe to commit to a public repo.
 set -u
@@ -141,9 +142,48 @@ render_codex() {
   for ((i = 1; i < ${#segs[@]}; i++)); do full="$full ${segs[i]}"; short="$short/${pcts[i]}"; done
   printf '%s\n%s\n%s\n' "$full" "$short" "$(pct_color "$gmax")"
 }
+# The Gemini windows in `agy usage --json`, one TSV row each, 5h first: label (5h|wk), used
+# pct, reset timestamp, weekly (1|0). agy reports the REMAINING fraction; the chips show used,
+# like CC/CX, so 71% remaining is 29. Only the Gemini group's buckets (ids gemini-*) count:
+# agy's "Claude and GPT models" group is a separate quota and stays off this chip. A bucket
+# without remaining_fraction is skipped. "null" (not "") marks a missing reset time, since a
+# `read` over @tsv collapses empty middle fields (see detail_claude); reset_secs maps it to -1.
+gemini_rows() {
+  jq -r '
+    [ .command.data.groups[]?.buckets[]?
+      | select(((.id // "") | startswith("gemini")) and .remaining_fraction != null) ]
+    | sort_by(if .window == "5h" then 0 elif .window == "weekly" then 1 else 2 end)
+    | .[]
+    | [ (if .window == "weekly" then "wk" else (.window // "?") end),
+        ((1 - .remaining_fraction) * 100 | round),
+        ((.reset_time // "") | if . == "" then "null" else . end),
+        (if .window == "weekly" then 1 else 0 end) ] | @tsv' <<<"${1:-}" 2>/dev/null
+}
+# Render the Gemini quota like render_codex: "GM 5h 12% wk 29% ⚠️13", a pace token on the
+# weekly window, a reset countdown on any window >=50%, color/short_text from the worst
+# window. Returns 1 only when no Gemini window has data.
+render_gemini() {
+  local json=$1 lbl pct ts weekly rs seg pace gmax=-1
+  local -a segs=() pcts=()
+  while IFS=$'\t' read -r lbl pct ts weekly; do
+    [ -z "$lbl" ] && continue
+    rs=$(reset_secs "$ts")
+    seg="$lbl ${pct}%"
+    if [ "$weekly" = 1 ] && [ "$rs" -ge 0 ]; then
+      pace=$(pace_sym "$pct" "$rs" 604800); [ -n "$pace" ] && seg="$seg $pace"
+    fi
+    [ "$pct" -ge 50 ] && [ "$rs" -gt 0 ] && seg="$seg ($(fmt_reset "$rs"))"
+    segs+=("$seg"); pcts+=("$pct")
+    [ "$pct" -gt "$gmax" ] && gmax=$pct
+  done < <(gemini_rows "$json")
+  [ "$gmax" -lt 0 ] && return 1
+  local full="GM ${segs[0]}" short="GM ${pcts[0]}" i
+  for ((i = 1; i < ${#segs[@]}; i++)); do full="$full ${segs[i]}"; short="$short/${pcts[i]}"; done
+  printf '%s\n%s\n%s\n' "$full" "$short" "$(pct_color "$gmax")"
+}
 # Cache TTL in seconds. Claude reads better-ccflare on the LAN (ccflare polls Anthropic
 # itself), so a short TTL is free and keeps the bar's primary-account cue current.
-cache_ttl() { case "$PROVIDER" in codex) echo 120;; *) echo 60;; esac; }
+cache_ttl() { case "$PROVIDER" in codex|gemini) echo 120;; *) echo 60;; esac; }
 
 # Raw provider JSON for the detail popups: fresh cache, else fetch (cache on success),
 # else stale cache. Same acquisition as main() but returns the JSON instead of rendering.
@@ -217,6 +257,20 @@ detail_codex() {
   done
   [ "$wins" = "[]" ] && return 1
   jq -cn --argjson wins "$wins" '{title:"Codex", windows:$wins}'
+}
+
+# Popup detail JSON for Gemini: the same windows as render_gemini, pace only on the weekly one.
+detail_gemini() {
+  local json=$1 wins="[]" lbl pct ts weekly rs pace
+  while IFS=$'\t' read -r lbl pct ts weekly; do
+    [ -z "$lbl" ] && continue
+    rs=$(reset_secs "$ts")
+    pace=""; [ "$weekly" = 1 ] && [ "$rs" -ge 0 ] && pace=$(pace_sym "$pct" "$rs" 604800)
+    wins=$(jq -c --argjson pct "$pct" --argjson rs "$rs" --arg lbl "$lbl" --arg pace "$pace" \
+      '. + [{label:$lbl, pct:$pct, reset_s:$rs, pace:$pace}]' <<<"$wins")
+  done < <(gemini_rows "$json")
+  [ "$wins" = "[]" ] && return 1
+  jq -cn --argjson wins "$wins" '{title:"Gemini", windows:$wins}'
 }
 
 # The claude fleet as JSON for quickshell's ClaudePool.qml: one object per Anthropic account,
@@ -370,6 +424,22 @@ fetch_codex() {
 }
 validate_codex() { jq -e '.rate_limit.primary_window.used_percent' >/dev/null 2>&1 <<<"${1:-}"; }
 
+# Gemini asks the agy CLI itself (`agy usage`), so this script never reads agy's credentials;
+# a signed-out agy just fails validation and the chip goes gray. qs runs blocklets with
+# PATH=/usr/local/bin:/usr/bin, which misses ~/.local/bin, so look there first (AGY_BIN
+# overrides). --log-file /dev/null (a global flag: it must come before `usage`) stops agy
+# writing a fresh log under ~/.gemini/antigravity-cli/log on every poll; it never prunes them.
+fetch_gemini() {
+  [ -n "${AIUSAGE_NO_FETCH:-}" ] && return 1
+  local agy="${AGY_BIN:-$HOME/.local/bin/agy}"
+  [ -x "$agy" ] || agy=$(command -v agy) || return 1
+  timeout 20 "$agy" --log-file /dev/null usage --json 2>/dev/null
+}
+validate_gemini() {
+  jq -e 'any(.command.data.groups[]?.buckets[]?;
+             ((.id // "") | startswith("gemini")) and .remaining_fraction != null)' >/dev/null 2>&1 <<<"${1:-}"
+}
+
 # stdin: one rollout JSONL line -> stdout: wham-shaped JSON (or exit 1)
 map_rollout_line() {
   jq -e -c '
@@ -396,7 +466,7 @@ codex_rollout_json() {
   printf '%s' "$line" | map_rollout_line
 }
 
-label() { case "$PROVIDER" in codex) echo "CX";; *) echo "CC";; esac; }
+label() { case "$PROVIDER" in codex) echo "CX";; gemini) echo "GM";; *) echo "CC";; esac; }
 
 # re-render the given JSON but force the color line to gray (stale/fallback marker)
 emit_dim() {

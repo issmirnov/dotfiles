@@ -89,7 +89,7 @@ PanelWindow {
                 }
             }
 
-            // right — AI usage (Claude/Codex), then the system tray. Kept off
+            // right — AI usage (Claude/Codex/Gemini), then the system tray. Kept off
             // the top deck so its stats chips don't crowd the clock.
             Row {
                 anchors.right: sysTray.left
@@ -102,6 +102,7 @@ PanelWindow {
                 // chip drops down a 5h + weekly meter popup on click (UsageChip.qml).
                 ClaudePool {}
                 UsageChip { instance: "codex" }
+                UsageChip { instance: "gemini" }    // Antigravity's Gemini quota, from `agy usage`
             }
             SysTray {
                 id: sysTray
