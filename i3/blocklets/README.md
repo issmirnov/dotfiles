@@ -14,9 +14,10 @@ documented below — `ai_usage`, `network`, `worldclock`, and `claude_peak` — 
 > `i3blocks.conf`, run **`i3-msg restart`** (in-place; windows/workspaces preserved). A
 > plain `i3-msg reload` is *not* enough.
 
-## `ai_usage` — Claude Code & Codex usage
+## `ai_usage` — Claude Code, Codex & Gemini usage
 
-One script, run twice via `instance`:
+One script, one provider per `instance` (`claude`, `codex` or `gemini`). The i3 bar runs
+the first two; the Quickshell bar runs all three:
 
 ```ini
 [claude_usage]
@@ -36,27 +37,42 @@ reset countdowns and a weekly pace indicator:
 ```
 CC 5h 10% 7d 67% ⚠️13 (3d4h)
 CX 5h 3%  wk 11% ✅
+GM 5h 100% (2h13m) wk 29% ⚠️13
 ```
 
 ### Data source
 
 Claude comes from better-ccflare, which tracks every account in its pool; Codex reads the
-same private endpoint its official UI uses (`/status`):
+same private endpoint its official UI uses (`/status`); Gemini asks the Google Antigravity
+CLI (`agy`) for its own quota report:
 
 | Provider | Endpoint | Token (read at runtime) |
 |----------|----------|-------------------------|
 | Claude | `GET $CCFLARE_BASE/api/accounts` on better-ccflare (default `http://10.3.39.6:8080`): usage for every Anthropic account in the pool | Bearer token in `~/.config/ccflare/token` (`CCFLARE_TOKEN_FILE`) |
 | Codex  | `GET https://chatgpt.com/backend-api/wham/usage` | `~/.codex/auth.json` → `.tokens.access_token` (+ `.account_id`) |
+| Gemini | `agy --log-file /dev/null usage --json`, run from `~/.local/bin/agy` (`AGY_BIN` overrides) | none: agy uses its own sign-in |
 
 **No secrets live in this repo.** Tokens are read from `$HOME` at call time and never
 written here; the response is cached in `~/.cache/i3blocks-aiusage/<provider>.json`. The
 script **never refreshes** the OAuth token (read-only, so it can't race a live CLI
 session) and always exits 0 so a failure can't break the bar. On error / expiry it shows
-the last cached value dimmed gray, or `CC ?` / `CX ?` if there's nothing cached.
+the last cached value dimmed gray, or `CC ?` / `CX ?` / `GM ?` if there's nothing cached.
 
 Claude's numbers come from better-ccflare, which polls Anthropic itself, so the Claude
-cache TTL is only 60s; Codex's is 120s. Both floors hold regardless of the configured
-`interval`.
+cache TTL is only 60s; Codex's and Gemini's are 120s. These floors hold regardless of the
+configured `interval`.
+
+`agy usage` reports two quota groups, each with a 5h and a weekly bucket. The chip shows
+only the Gemini group (bucket ids `gemini-*`). agy's separate "Claude and GPT models"
+group stays off it. agy reports the fraction *remaining*. The chip shows 100 minus that,
+so its colors and pace use the same used-percent scale as CC and CX.
+
+Two agy details matter for a poll:
+
+1. Without `--log-file`, every call leaves a new file in `~/.gemini/antigravity-cli/log`,
+   and agy never prunes them. `--log-file` is a global flag and must come before `usage`.
+2. qs runs blocklets with `PATH=/usr/local/bin:/usr/bin`, which misses agy in
+   `~/.local/bin`. The script runs `~/.local/bin/agy` by full path.
 
 An account whose 5h limit is disabled gets `five_hour: null`. Its chip shows only the
 weekly number (`CC va 14` instead of `CC va 0/14`), and its popup only the weekly row. An
