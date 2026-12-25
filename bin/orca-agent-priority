@@ -6,7 +6,8 @@
 # (orca_ptys_<daemon>.slice, beside app.slice under user@1000.service). The kernel shares CPU
 # between cgroups by cpu.weight; nice only orders processes inside one cgroup.
 # Orca names a new slice at every daemon start and sets no CPU weight itself, so
-# orca-agent-priority.path runs this script each time systemd writes a transient unit.
+# orca-agent-priority.path runs this script each time systemd writes a transient unit,
+# and orca-agent-priority.timer runs it every 5 minutes to catch anything missed.
 # The names are made of underscores, so no static drop-in can match them. Orca's ACP
 # agents run in orca_agents.slice, whose name is fixed: systemd/orca_agents.slice.d/
 # covers that one.
@@ -15,9 +16,9 @@
 # also wants; with no contention agents still use every idle CPU. Measured on one shared
 # CPU against a nice-0 process in app.slice, the agent's share fell from 46-56% to 6-8%.
 #
-# Undo: systemctl --user disable --now orca-agent-priority.path, remove the
-# orca-agent-priority and orca_agents.slice.d links from ubuntu.conf.yaml and from
-# ~/.config/systemd/user and ~/.local/bin, then run
+# Undo: systemctl --user disable --now orca-agent-priority.path orca-agent-priority.timer,
+# remove the orca-agent-priority and orca_agents.slice.d links from ubuntu.conf.yaml and
+# from ~/.config/systemd/user and ~/.local/bin, then run
 # systemctl --user set-property --runtime <slice> CPUWeight=100 on each live orca_ptys_*.slice.
 weight=${ORCA_AGENT_CPU_WEIGHT:-20}
 weigh() {

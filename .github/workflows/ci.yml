@@ -81,8 +81,9 @@ jobs:
         run: python3 -m unittest -v tests.test_claude_oom_hook
 
   # bin/orca-agent-priority against a fake systemctl: it weights only unweighted
-  # orca_ptys_* slices and exits 0 when a write fails. Also checks the units: no
-  # start limit on the service, and the orca_agents.slice drop-in's weight.
+  # orca_ptys_* slices and exits 0 when a write fails. Also checks the units (no
+  # start limit on the service, the 5-minute timer, the orca_agents.slice drop-in's
+  # weight) and that ubuntu.conf.yaml links and enables them.
   test-orca-agent-priority:
     runs-on: ubuntu-latest
     steps:

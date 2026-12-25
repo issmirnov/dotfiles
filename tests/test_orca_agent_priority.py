@@ -153,6 +153,22 @@ class Units(unittest.TestCase):
         self.assertEqual(p["Path"]["Unit"], "orca-agent-priority.service")
         self.assertEqual(p["Install"]["WantedBy"], "default.target")
 
+    def test_timer_reruns_the_service(self):
+        # A slice made during the script's last look gets no path event; the timer
+        # bounds that wait. With no Unit=, it starts orca-agent-priority.service.
+        t = unit(SYSTEMD / "orca-agent-priority.timer")
+        self.assertNotIn("Unit", t["Timer"])
+        self.assertEqual(t["Timer"]["OnCalendar"], "*:0/5")
+        self.assertEqual(t["Install"]["WantedBy"], "timers.target")
+
+    def test_install_links_and_enables_every_file(self):
+        conf = (ROOT / "ubuntu.conf.yaml").read_text()
+        shipped = [SCRIPT, *SYSTEMD.glob("orca-agent-priority.*"), SYSTEMD / "orca_agents.slice.d" / "cpu-weight.conf"]
+        self.assertEqual(len(shipped), 5)
+        for f in shipped:
+            self.assertIn(f"path: {f.relative_to(ROOT)}\n      force: true", conf)
+        self.assertIn("enable --now orca-agent-priority.path orca-agent-priority.timer", conf)
+
     def test_orca_agents_slice_gets_the_script_default_weight(self):
         d = unit(SYSTEMD / "orca_agents.slice.d" / "cpu-weight.conf")
         self.assertEqual(d["Slice"]["CPUWeight"], "20")
