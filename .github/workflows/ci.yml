@@ -80,6 +80,16 @@ jobs:
       - name: Run OOM hook tests
         run: python3 -m unittest -v tests.test_claude_oom_hook
 
+  # bin/orca-agent-priority against a fake systemctl: it weights only unweighted
+  # orca_ptys_* slices and exits 0 when a write fails. Also checks the units: no
+  # start limit on the service, and the orca_agents.slice drop-in's weight.
+  test-orca-agent-priority:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run orca-agent-priority tests
+        run: python3 -m unittest -v tests.test_orca_agent_priority
+
   # tmux-resurrect boot restore: the post-save hook that records each Claude pane's
   # session ID, the restore entries in tmux.conf (run through resurrect's own
   # matching code), the unit's enable script, and resurrect-save (the minute timer's

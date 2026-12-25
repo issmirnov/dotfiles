@@ -122,6 +122,8 @@ Hyprland notification with the rebuild command.
 | `mx-mouse-watchdog.service` | MX Vertical BT auto-reconnect. |
 | `hexane-nightlight.service` + `.timer` | Sun-tracked backlight **dimming** (ddcutil) — orthogonal to hyprsunset's **colour**. |
 | `xdg-desktop-portal-gtk.service.d/` | Drop-in override for the GTK portal. |
+| `orca-agent-priority.path` + `.service` | Gives each Orca terminal slice (`orca_ptys_*`) `CPUWeight=20`, so agents yield CPU to the desktop under load. Runs `bin/orca-agent-priority`. |
+| `orca_agents.slice.d/` | The same weight for Orca's fixed-name ACP agent slice. |
 
 ### The Lua config is native — no loader needed
 
