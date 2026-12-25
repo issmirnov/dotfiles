@@ -122,6 +122,7 @@ Hyprland notification with the rebuild command.
 | `mx-mouse-watchdog.service` | MX Vertical BT auto-reconnect. |
 | `hexane-nightlight.service` + `.timer` | Sun-tracked backlight **dimming** (ddcutil) — orthogonal to hyprsunset's **colour**. |
 | `xdg-desktop-portal-gtk.service.d/` | Drop-in override for the GTK portal. |
+| `codex-desktop.service.d/` | Drop-in giving the Codex desktop app OOM score 700, like the agents. `./install` links it; see `codex/README.md`. |
 
 ### The Lua config is native — no loader needed
 

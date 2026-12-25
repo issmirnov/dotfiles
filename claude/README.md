@@ -24,7 +24,7 @@ The user-level Claude Code config. Notable knobs in use:
 - **`skipDangerousModePermissionPrompt: true`** — pairs with the `cc = claude --dangerously-skip-permissions` shell alias so the bypass-permissions warning doesn't prompt every launch.
 - **`verbose: true`** — fuller transcript output.
 - **`hooks.Notification`** — fires `notify-send` (Linux desktop notifications) when Claude wants attention.
-- **The first `hooks.SessionStart` entry** raises the Claude process's OOM score (`/proc/<pid>/oom_score_adj`) to 700 when a session starts. Claude runs hooks with `/bin/sh -c`, so `$PPID` is the claude process. Tool processes it starts later inherit 700. Orca's server keeps its lower score, so when memory runs out the kernel kills agents before Orca. The hook only raises the score, because lowering it needs root. It reads its stdin, prints nothing and exits 0. It does nothing where `/proc/$PPID/oom_score_adj` is missing, such as on macOS. MCP servers that start before the hook keep their old score. Codex runs the same command from `~/.codex/hooks.json` (see `codex/README.md`). Tests: `python3 -m unittest -v tests.test_claude_oom_hook`.
+- **The first `hooks.SessionStart` entry** raises the Claude process's OOM score (`/proc/<pid>/oom_score_adj`) to 700 when a session starts. Claude runs hooks with `/bin/sh -c`, so `$PPID` is the claude process. Tool processes it starts later inherit 700. The hook only raises the score, because lowering it needs root. It reads its stdin, prints nothing and exits 0. It does nothing where `/proc/$PPID/oom_score_adj` is missing, such as on macOS. Codex runs the same command from `~/.codex/hooks.json`. See [OOM scores for agents](#oom-scores-for-agents) for why and for the other agents. Tests: `python3 -m unittest -v tests.test_claude_oom_hook`.
 - The entries that call `~/.orca/agent-hooks/claude-hook.sh` belong to Orca, which rewrites them in place. Leave them as they are.
 - **`enabledPlugins`** — plugins from the marketplaces below: `superpowers`, `presentation-tools`, `skill-codex`, `nonstop`, `git-recon`, `visual-explainer`, `gopls-lsp`, `document-skills`.
 - **`extraKnownMarketplaces`** — registers GitHub-hosted plugin marketplaces beyond the defaults.
@@ -42,6 +42,29 @@ The script saves the launch directory at a session's first render (`workspace.pr
 The bracket at the end of line 1 holds the name other sessions use to message this one (ListAgents, SendMessage). Each session picks its own name and saves it in `~/.claude/sessions/<pid>.json`, or under `$CLAUDE_CONFIG_DIR` if set. `/rename` updates that entry too. The payload has `session_name` only after `/rename`, so the script reads the entry whose `sessionId` matches and falls back to `session_name`. It drops backslashes and control characters from the name, because line 1 goes through `printf %b`.
 
 The script caches git results for 10 seconds. Temp files are per session, so concurrent sessions don't overwrite each other's state. Tests: `python3 -m unittest -v tests.test_statusline`.
+
+## OOM scores for agents
+
+When memory runs out, the kernel kills the process with the highest OOM score first. Agents get `oom_score_adj` 700 and Orca's server keeps its default (0 on hexane), so the kernel kills agents before Orca. This came out of the 2026-11-26 outage on dev-1. The kernel made 29 OOM kills there, Orca's server among them. The box was unreachable from 07:18 to 17:49 UTC.
+
+| Agent | How it gets 700 | Docs |
+|---|---|---|
+| Claude Code | The first `hooks.SessionStart` entry in `settings.json` | above |
+| Codex CLI | The same command, added by hand to `~/.codex/hooks.json` | `codex/README.md` |
+| Antigravity (`agy`) | `bin/agy`, a shim that writes 700 to its own `/proc/$$/oom_score_adj` and then execs the next `agy` on PATH | the shim's header |
+| Codex desktop app | `OOMScoreAdjust=700` in `systemd/codex-desktop.service.d/oom-score.conf` | `codex/README.md` |
+
+A child process inherits its parent's score when it starts, whatever cgroup it moves to later.
+
+Limits:
+
+- A process keeps the score it had when it started. A hook raises only the agent process, at the moment the hook runs, so anything the agent started before then keeps its old score. MCP servers that start before the SessionStart hook are the usual case. Processes that were already running when this landed keep their old score until they restart.
+- Scores only go up. Lowering one needs root, so neither the hooks nor the shim lower a higher score.
+- The shim works only when agy is found through PATH. `bin/` is on PATH twice (`~/bin/dotbin` and `~/.dotfiles/bin`), ahead of `~/.local/bin`, where agy installs and updates itself. Orca's PATH has the same order, and Orca starts agy by name. Running `~/.local/bin/agy` by its full path skips the shim.
+- agy has its own SessionStart hook in `~/.gemini/config/hooks.json`. It fires only when a session opens, after agy is already running, and Orca writes that file. The shim covers agy from its start instead.
+- earlyoom's settings in `/etc/default/earlyoom` belong to root and are not in these dotfiles.
+
+Tests: `python3 -m unittest -v tests.test_claude_oom_hook tests.test_agy_shim`. Both skip their raise checks when the test process already scores 700 or more, as it does inside an agent. To run them all from an agent, start them at the user manager's default score: `systemd-run --user --pipe --wait --collect -p WorkingDirectory=$PWD /usr/bin/python3 -m unittest -v tests.test_claude_oom_hook tests.test_agy_shim`.
 
 ## Shell options for Claude sessions
 

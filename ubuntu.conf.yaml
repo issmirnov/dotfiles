@@ -39,6 +39,8 @@
     ~/.config/systemd/user/tmux-resurrect-shutdown.service: systemd/tmux-resurrect-shutdown.service
     ~/.config/systemd/user/sesh-save.service: sesh/systemd/sesh-save.service
     ~/.config/systemd/user/sesh-save.timer: sesh/systemd/sesh-save.timer
+    # OOM score 700 for the Codex desktop app, like the agents; harmless where the unit does not exist
+    ~/.config/systemd/user/codex-desktop.service.d/oom-score.conf: systemd/codex-desktop.service.d/oom-score.conf
 
 
 - shell:

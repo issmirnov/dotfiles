@@ -1,0 +1,30 @@
+#!/bin/sh
+# Raises the OOM score of Antigravity's agy CLI to 700, then runs the real agy
+# in the same process. Claude and Codex get 700 from their SessionStart hooks.
+# Orca's server keeps a lower score, so the kernel kills agents before Orca
+# when memory runs out. agy's own SessionStart hook fires only once a session
+# opens, after agy is already running. Orca also writes agy's hooks file.
+# See claude/README.md ("OOM scores for agents").
+#
+# The shim writes the score to /proc/$$ (this shell). exec keeps the PID, so
+# agy and everything it starts begin at 700. It only raises the score, because
+# lowering it needs root. Where /proc is missing, such as on macOS, it skips
+# the write. Tests: python3 -m unittest -v tests.test_agy_shim
+
+f=/proc/$$/oom_score_adj
+if [ -w "$f" ] && read -r s < "$f" && [ "$s" -lt 700 ]; then echo 700 > "$f"; fi 2>/dev/null
+
+# Run the first agy on PATH that is not this file. -ef compares inodes, so it
+# also skips this file when PATH reaches it through a symlinked directory such
+# as ~/bin/dotbin. Empty PATH entries (the current directory) are skipped.
+set -f
+IFS=:
+for d in $PATH; do
+	[ -n "$d" ] || continue
+	c=$d/agy
+	if [ -f "$c" ] && [ -x "$c" ] && ! [ "$c" -ef "$0" ]; then
+		exec "$c" "$@"
+	fi
+done
+echo "agy: no agy found on PATH besides this shim ($0)" >&2
+exit 127
