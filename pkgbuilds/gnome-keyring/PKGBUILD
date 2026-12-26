@@ -1,0 +1,111 @@
+# Local rebuild of Arch's gnome-keyring 1:51.1-1 with two upstream fixes that
+# are not in a release yet. Everything except pkgrel, the 0002 and 0003
+# patches and this header is Arch's packaging at tag 1-51.1-1:
+# https://gitlab.archlinux.org/archlinux/packaging/packages/gnome-keyring
+#
+# Why it exists: gnome-keyring-daemon 51.1 with glib2 2.90 aborts (SIGABRT)
+# when a Secret Service client calls before the daemon has its client record,
+# or after the client has gone. systemd restarts it with the login keyring
+# locked, and every tool that keeps a token there stalls until it is unlocked.
+#   0002: MR !112, OpenSession path (issue #190)
+#   0003: MR !121, property read by a vanished client (issues #195, #203)
+# Each patch file starts with its MR link; the commits below the header are
+# unchanged from GitLab.
+#
+# Known cost: when a client disconnects while its property read is still
+# queued, !112 re-creates the client record after the disconnect cleanup has
+# run, so that record and its PKCS#11 session stay until the daemon restarts.
+# That is the rare race that used to abort the daemon; a small leak replaces
+# the crash.
+#
+# pkgrel 1.1 sorts after Arch's 1:51.1-1, so pacman treats this as the newer
+# package. Keep gnome-keyring in IgnorePkg while this is installed, or the next
+# Arch rebuild (1:51.1-2 or a new pkgver) replaces it.
+#
+# When to drop it: once a gnome-keyring release after 51.1 contains both fixes
+# and Arch ships it. Then remove gnome-keyring from IgnorePkg, run
+# `sudo pacman -Syu`, and delete this directory.
+#
+# Build: see README.md next to this file.
+
+# Maintainer: Jan Alexander Steffens (heftig) <heftig@archlinux.org>
+# Contributor: Jan De Groot <jgc@archlinux.org>
+
+pkgname=gnome-keyring
+pkgver=51.1
+pkgrel=1.1
+epoch=1
+pkgdesc="Stores passwords and encryption keys"
+url="https://gitlab.gnome.org/GNOME/gnome-keyring"
+arch=(x86_64)
+license=(
+  GPL-2.0-or-later
+  LGPL-2.1-or-later
+)
+depends=(
+  dconf
+  gcr
+  gcr-4
+  glib2
+  glibc
+  libcap-ng
+  libgcc
+  libgcrypt
+  pam
+  systemd-libs
+)
+makedepends=(
+  docbook-xsl
+  git
+  glib2-devel
+  meson
+  p11-kit
+  python
+)
+provides=(org.freedesktop.secrets)
+groups=(gnome)
+install=gnome-keyring.install
+source=(
+  "git+$url.git?signed#tag=${pkgver/[a-z]/.&}"
+  0001-daemon-Add-Cinnamon-to-autostart-files.patch
+  0002-mr112-open-session-missing-client.patch
+  0003-mr121-property-read-vanished-client.patch
+)
+b2sums=('c6ab0cab71f2815177466dbac5355b8a81699e9e981ad27293972a9c9cde6ab225eb8326da434768f7101d58f217ef414181060e1ab517888ed27177d4b4a367'
+        '584832e529ee2be98b78b128ab4271fae919a194f2d9254526943da6baccfe5eb6deb17ee03cfb54261cade4be0e93ea7fbcc91ebc77ecfacd2f25d90f9e29c4'
+        '45f4e8476d25cc198d24f3c86196154f2a35355c65d3fc64368b4b7f1f17088f8352cd26ff9a5fcd81f6e3d283f2c8bdd3337413474360521c2cee6a230b72bf'
+        '369acfbe168099d0bc44282981730f33622fd939e601d8f391c15d7d83b42175b75b17debc51f6340dc7d97f3659419ef7125f3d99430d13025850e90eb8e878')
+validpgpkeys=(
+  A7C626E13F9AD776776BD9CA1D8A57CF2E8D36A3 # Niels De Graef (nielsdg) <nielsdegraef@gmail.com>
+)
+
+prepare() {
+  cd $pkgname
+
+  # Autolaunch in Cinnamon
+  git apply -3 ../0001-daemon-Add-Cinnamon-to-autostart-files.patch
+
+  # Unreleased upstream fixes for the daemon aborts (see the header)
+  git apply -3 ../0002-mr112-open-session-missing-client.patch
+  git apply -3 ../0003-mr121-property-read-vanished-client.patch
+}
+
+build() {
+  local meson_options=(
+    -D selinux=disabled
+  )
+
+  arch-meson $pkgname build "${meson_options[@]}"
+  meson compile -C build
+}
+
+check() {
+  # Secure memory tests fail
+  dbus-run-session meson test -C build --print-errorlogs || :
+}
+
+package() {
+  meson install -C build --no-rebuild --destdir "$pkgdir"
+}
+
+# vim:set sw=2 sts=-1 et:

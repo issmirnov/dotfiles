@@ -1,0 +1,6 @@
+# makepkg output when building in this directory
+/gnome-keyring/
+/src/
+/pkg/
+*.pkg.tar.*
+*.log

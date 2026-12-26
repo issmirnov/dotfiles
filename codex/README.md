@@ -32,6 +32,24 @@ edits. On a fresh config, remove the two status-line keys instead.
 
 Validation: `python3 -m unittest -v tests.test_codex_statusline`.
 
+## Sign-ins outside the GNOME keyring
+
+Codex keeps its own login in `~/.codex/auth.json`: `cli_auth_credentials_store`
+defaults to `file` (checked on Codex CLI 0.180.0). MCP servers that sign in
+with OAuth, such as Linear, default to `mcp_oauth_credentials_store = "auto"`,
+which uses the GNOME keyring when it runs. That keyring can crash and come back
+locked (see `pkgbuilds/gnome-keyring/README.md`). On boxes that run it, put
+this key in the local `config.toml`, above its first `[table]` line:
+
+```toml
+mcp_oauth_credentials_store = "file"
+```
+
+Codex then keeps MCP tokens in `~/.codex/.credentials.json` (mode 600) and
+stops reading the keyring for them. It does not move existing tokens. After the
+change, `codex mcp list` shows which servers need a new sign-in, and
+`codex mcp login linear` signs in to Linear again.
+
 ## OOM scores
 
 Codex processes get OOM score 700, like the other agents, so the kernel kills
