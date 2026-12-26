@@ -124,6 +124,7 @@ Hyprland notification with the rebuild command.
 | `xdg-desktop-portal-gtk.service.d/` | Drop-in override for the GTK portal. |
 | `orca-agent-priority.path` + `.service` + `.timer` | Gives each Orca terminal slice (`orca_ptys_*`) `CPUWeight=20`, so agents yield CPU to the desktop under load. Runs `bin/orca-agent-priority` on each new transient unit and every 5 minutes. |
 | `orca_agents.slice.d/` | The same weight for Orca's fixed-name ACP agent slice. |
+| `codex-desktop.service.d/` | Drop-in giving the Codex desktop app OOM score 700, like the agents. `./install` links it; see `codex/README.md`. |
 
 ### The Lua config is native — no loader needed
 

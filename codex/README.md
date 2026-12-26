@@ -32,13 +32,20 @@ edits. On a fresh config, remove the two status-line keys instead.
 
 Validation: `python3 -m unittest -v tests.test_codex_statusline`.
 
-## OOM score hook
+## OOM scores
+
+Codex processes get OOM score 700, like the other agents, so the kernel kills
+them before Orca's server. `claude/README.md` ("OOM scores for agents")
+explains why and covers the other agents.
+
+### Codex CLI: SessionStart hook
 
 `~/.codex/hooks.json` is local, not part of the dotfiles, and Orca writes its
 own entries there. On the Linux boxes that run Orca, it also has one
 SessionStart entry added by hand on 2026-11-26. That entry runs the command
-from the first SessionStart hook in `claude/settings.json` (see
-`claude/README.md`), which raises the codex process's OOM score to 700.
+from the first SessionStart hook in `claude/settings.json`, which raises the
+codex process's OOM score to 700. Anything codex starts before the hook runs,
+such as MCP servers, keeps its old score.
 
 The entry is the last group in `SessionStart`. Codex keys each hook's trust by
 its position, for example `hooks.json:session_start:1:0`, so adding it last
@@ -47,3 +54,20 @@ reports a new entry as `untrusted` until `config.toml` records its hash. To
 trust it, take the entry's `currentHash` from `hooks/list` and write it to
 `hooks.state."<key>".trusted_hash` with `config/batchWrite`. Orca trusts its
 own entries the same way. Trust the entry again after changing its command.
+
+### Codex desktop app: systemd drop-in
+
+On hexane the Codex desktop app runs as `codex-desktop.service`, a local user
+unit (`ExecStart=/usr/bin/chatgpt`) that is not in the dotfiles. It reads no
+`hooks.json`. Without the drop-in, the app runs at the user manager's default
+score, 200 on hexane, and so do the `codex` app-server and exec-server it starts.
+`systemd/codex-desktop.service.d/oom-score.conf` sets `OOMScoreAdjust=700`,
+and `./install` links it into `~/.config/systemd/user/codex-desktop.service.d/`
+on Linux. On boxes without the unit the link does nothing.
+
+The app moves its `codex` children into an `app-org.chromium.Chromium-<pid>.scope`,
+outside the service's cgroup, but they still inherit 700 from the app when it
+starts them. systemd applies the score only when it starts the service, so a
+new link takes effect after `systemctl --user daemon-reload` and a restart of
+`codex-desktop.service`. Check it with
+`systemctl --user show codex-desktop -p OOMScoreAdjust`.

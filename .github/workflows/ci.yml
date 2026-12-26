@@ -72,13 +72,16 @@ jobs:
 
   # The SessionStart hook in claude/settings.json that raises the agent's OOM
   # score to 700: it raises a lower score, never lowers a higher one, reads all
-  # of stdin and prints nothing.
+  # of stdin and prints nothing. Also bin/agy, the shim that does the same for
+  # Antigravity and then execs the next agy on PATH, skipping itself.
   test-claude-oom-hook:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Run OOM hook tests
         run: python3 -m unittest -v tests.test_claude_oom_hook
+      - name: Run agy OOM shim tests
+        run: python3 -m unittest -v tests.test_agy_shim
 
   # bin/orca-agent-priority against a fake systemctl: it weights only unweighted
   # orca_ptys_* slices and exits 0 when a write fails. Also checks the units (no

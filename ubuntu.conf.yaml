@@ -56,6 +56,8 @@
     ~/.config/systemd/user/orca_agents.slice.d/cpu-weight.conf:
       path: systemd/orca_agents.slice.d/cpu-weight.conf
       force: true
+    # OOM score 700 for the Codex desktop app, like the agents; harmless where the unit does not exist
+    ~/.config/systemd/user/codex-desktop.service.d/oom-score.conf: systemd/codex-desktop.service.d/oom-score.conf
 
 
 - shell:
