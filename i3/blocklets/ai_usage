@@ -429,11 +429,13 @@ validate_codex() { jq -e '.rate_limit.primary_window.used_percent' >/dev/null 2>
 # PATH=/usr/local/bin:/usr/bin, which misses ~/.local/bin, so look there first (AGY_BIN
 # overrides). --log-file /dev/null (a global flag: it must come before `usage`) stops agy
 # writing a fresh log under ~/.gemini/antigravity-cli/log on every poll; it never prunes them.
+# AGY_CLI_FORCE_FILE_TOKEN_STORAGE keeps these frequent short-lived agy runs off the GNOME
+# keyring (see pkgbuilds/gnome-keyring/README.md), even if qs started before Hyprland set it.
 fetch_gemini() {
   [ -n "${AIUSAGE_NO_FETCH:-}" ] && return 1
   local agy="${AGY_BIN:-$HOME/.local/bin/agy}"
   [ -x "$agy" ] || agy=$(command -v agy) || return 1
-  timeout 20 "$agy" --log-file /dev/null usage --json 2>/dev/null
+  AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true timeout 20 "$agy" --log-file /dev/null usage --json 2>/dev/null
 }
 validate_gemini() {
   jq -e 'any(.command.data.groups[]?.buckets[]?;

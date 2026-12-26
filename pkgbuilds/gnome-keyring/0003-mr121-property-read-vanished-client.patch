@@ -1,0 +1,55 @@
+Upstream merge request: https://gitlab.gnome.org/GNOME/gnome-keyring/-/merge_requests/121
+Related: https://gitlab.gnome.org/GNOME/gnome-keyring/-/issues/195
+         https://gitlab.gnome.org/GNOME/gnome-keyring/-/issues/203
+Fetched 2026-12-26 from the URL above with .patch appended: commit
+bb1a3ae8d854 by Joshua Freedman, unchanged below this header.
+Open and unreviewed upstream when fetched. Its author runs it together with
+!112 (0002 here).
+
+From bb1a3ae8d8548ca48db7619b1cc2a4732e1e6053 Mon Sep 17 00:00:00 2001
+From: Joshua Freedman <32013-freedman.joshua@users.noreply.gitlab.gnome.org>
+Date: Sun, 29 Nov 2026 07:48:33 -0500
+Subject: [PATCH] dbus: Don't abort when a property is read by a vanished
+ client
+
+secret_objects_lookup_gck_object_for_path() bailed out with
+g_return_val_if_fail() when the caller had no PKCS#11 session, which
+happens when the client record is already gone (e.g. the client
+disconnected before its pending Properties.Get/Set was dispatched).
+That path returned NULL without setting error_out, so the Item and
+Collection get_property vtable handlers returned NULL with no GError
+and GDBus aborted the whole daemon in invoke_get_property_in_idle_cb:
+"assertion failed: (error != NULL)".
+
+Return a D-Bus AccessDenied error instead, and free the parsed path
+identifiers on that path.
+
+Related: #195, #203
+---
+ daemon/dbus/gkd-secret-objects.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/daemon/dbus/gkd-secret-objects.c b/daemon/dbus/gkd-secret-objects.c
+index 65644381..39091311 100644
+--- a/daemon/dbus/gkd-secret-objects.c
++++ b/daemon/dbus/gkd-secret-objects.c
+@@ -430,7 +430,15 @@ secret_objects_lookup_gck_object_for_path (GkdSecretObjects *self,
+ 
+ 	/* The session we're using to access the object */
+ 	session = gkd_secret_service_get_pkcs11_session (self->service, sender);
+-	g_return_val_if_fail (session, FALSE);
++	if (!session) {
++		/* The caller may already have disconnected; callers such as the
++		 * property getters must not return NULL without a GError. */
++		g_set_error (error_out, G_DBUS_ERROR, G_DBUS_ERROR_ACCESS_DENIED,
++		             "No secret service session for caller %s", sender);
++		g_free (c_ident);
++		g_free (i_ident);
++		return NULL;
++	}
+ 
+ 	if (i_ident) {
+ 		gck_builder_add_ulong (&builder, CKA_CLASS, CKO_SECRET_KEY);
+-- 
+GitLab
+
