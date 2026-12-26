@@ -39,6 +39,23 @@
     ~/.config/systemd/user/tmux-resurrect-shutdown.service: systemd/tmux-resurrect-shutdown.service
     ~/.config/systemd/user/sesh-save.service: sesh/systemd/sesh-save.service
     ~/.config/systemd/user/sesh-save.timer: sesh/systemd/sesh-save.timer
+    # Orca agent CPU priority (see bin/orca-agent-priority). force replaces the copies
+    # first installed by hand on hexane.
+    ~/.local/bin/orca-agent-priority:
+      path: bin/orca-agent-priority
+      force: true
+    ~/.config/systemd/user/orca-agent-priority.path:
+      path: systemd/orca-agent-priority.path
+      force: true
+    ~/.config/systemd/user/orca-agent-priority.service:
+      path: systemd/orca-agent-priority.service
+      force: true
+    ~/.config/systemd/user/orca-agent-priority.timer:
+      path: systemd/orca-agent-priority.timer
+      force: true
+    ~/.config/systemd/user/orca_agents.slice.d/cpu-weight.conf:
+      path: systemd/orca_agents.slice.d/cpu-weight.conf
+      force: true
 
 
 - shell:
@@ -64,3 +81,8 @@
     # sesh auto-save (Hyprland desktops only): sesh-save.timer snapshots the open Claude
     # sessions and their workspaces every 60 s; hyprland.lua runs sesh-restore at start.
     - ['if command -v Hyprland >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then systemctl --user daemon-reload && systemctl --user enable --now sesh-save.timer; else echo "no Hyprland or no systemd --user; skipping sesh-save.timer"; fi', "Enable sesh-save.timer (Hyprland desktops)"]
+    # Orca agent CPU priority (Hyprland desktops only): the path unit reruns
+    # bin/orca-agent-priority each time systemd writes a transient unit, the timer every
+    # 5 minutes, and the start weights the slices that already exist. daemon-reload loads
+    # the orca_agents.slice drop-in.
+    - ['if command -v Hyprland >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then systemctl --user daemon-reload && systemctl --user enable --now orca-agent-priority.path orca-agent-priority.timer && systemctl --user start orca-agent-priority.service; else echo "no Hyprland or no systemd --user; skipping orca-agent-priority units"; fi', "Enable orca-agent-priority.path and .timer (Hyprland desktops)"]

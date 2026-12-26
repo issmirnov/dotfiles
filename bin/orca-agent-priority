@@ -1,0 +1,41 @@
+#!/bin/sh
+# Give every Orca terminal slice (agents, their shells and the tools they run) a low CPU
+# weight, so under CPU contention they yield to desktop apps and to Orca itself.
+#
+# Why a weight and not nice: Orca runs terminals in their own cgroup slice
+# (orca_ptys_<daemon>.slice, beside app.slice under user@1000.service). The kernel shares CPU
+# between cgroups by cpu.weight; nice only orders processes inside one cgroup.
+# Orca names a new slice at every daemon start and sets no CPU weight itself, so
+# orca-agent-priority.path runs this script each time systemd writes a transient unit,
+# and orca-agent-priority.timer runs it every 5 minutes to catch anything missed.
+# The names are made of underscores, so no static drop-in can match them. Orca's ACP
+# agents run in orca_agents.slice, whose name is fixed: systemd/orca_agents.slice.d/
+# covers that one.
+#
+# Weight 20 against the default 100: a busy agent gets about 1/6 of a CPU that a desktop app
+# also wants; with no contention agents still use every idle CPU. Measured on one shared
+# CPU against a nice-0 process in app.slice, the agent's share fell from 46-56% to 6-8%.
+#
+# Undo: systemctl --user disable --now orca-agent-priority.path orca-agent-priority.timer,
+# remove the orca-agent-priority and orca_agents.slice.d links from ubuntu.conf.yaml and
+# from ~/.config/systemd/user and ~/.local/bin, then run
+# systemctl --user set-property --runtime <slice> CPUWeight=100 on each live orca_ptys_*.slice.
+weight=${ORCA_AGENT_CPU_WEIGHT:-20}
+weigh() {
+  systemctl --user list-units --plain --no-legend --type=slice 'orca_ptys_*' |
+    while read -r unit _; do
+      # Skip slices already at the weight, so a run with nothing new writes nothing.
+      [ "$(systemctl --user show -P CPUWeight "$unit")" = "$weight" ] && continue
+      systemctl --user set-property --runtime "$unit" "CPUWeight=$weight" ||
+        echo "orca-agent-priority: could not set CPUWeight=$weight on $unit" >&2
+    done
+}
+weigh
+# While this runs, systemd folds new path events into the running start, so a slice
+# Orca creates mid-run would wait for the next transient unit. Orca starts a daemon's
+# slice and its terminals in one burst; look again once that burst has had a second.
+sleep 1
+weigh
+# A slice can go away between list-units and set-property. Exit 0 anyway: a failed
+# run would leave the service failed, and the next run tries again.
+exit 0

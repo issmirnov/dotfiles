@@ -1,0 +1,14 @@
+[Unit]
+Description=Lower the CPU weight of each new Orca agent slice
+
+[Path]
+# systemd writes a file here for every transient unit, including each orca_ptys_*.slice
+# Orca creates at daemon start and each terminal scope after it. The script's own
+# set-property fires this only once per new slice, when systemd creates the slice's
+# .d folder here. The default trigger limit (200 in 2 s) stays: the busiest second
+# seen on hexane had 17 unit starts and stops.
+PathChanged=%t/systemd/transient
+Unit=orca-agent-priority.service
+
+[Install]
+WantedBy=default.target

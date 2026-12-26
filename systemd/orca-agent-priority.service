@@ -1,0 +1,11 @@
+[Unit]
+Description=Give Orca agent terminal slices a low CPU weight
+# orca-agent-priority.path starts this once per transient unit, and Orca can start a
+# dozen terminal scopes in a second. systemd's default start limit (5 in 10 s) then
+# failed this unit and the path unit for good, as on 2026-12-17. A run with nothing
+# new to weight writes nothing, so there is no loop to limit.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/orca-agent-priority

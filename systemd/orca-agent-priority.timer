@@ -1,0 +1,11 @@
+[Unit]
+Description=Recheck the CPU weight of Orca agent slices every 5 minutes
+
+[Timer]
+# orca-agent-priority.path covers new slices at once. A slice created during the
+# script's last look waits for the next transient unit; this bounds that wait, and
+# keeps slices weighted even if the path unit stops.
+OnCalendar=*:0/5
+
+[Install]
+WantedBy=timers.target
