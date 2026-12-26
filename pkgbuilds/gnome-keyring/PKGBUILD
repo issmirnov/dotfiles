@@ -12,6 +12,12 @@
 # Each patch file starts with its MR link; the commits below the header are
 # unchanged from GitLab.
 #
+# Known cost: when a client disconnects while its property read is still
+# queued, !112 re-creates the client record after the disconnect cleanup has
+# run, so that record and its PKCS#11 session stay until the daemon restarts.
+# That is the rare race that used to abort the daemon; a small leak replaces
+# the crash.
+#
 # pkgrel 1.1 sorts after Arch's 1:51.1-1, so pacman treats this as the newer
 # package. Keep gnome-keyring in IgnorePkg while this is installed, or the next
 # Arch rebuild (1:51.1-2 or a new pkgver) replaces it.

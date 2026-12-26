@@ -32,6 +32,12 @@ unchanged from GitLab. MR !119 is an alternative to !112, so don't add it on
 top. The !121 author has run !121 and !112 together since 2026-11-29 without
 an abort.
 
+The pair has one known cost. When a client disconnects while its property
+read is still queued, !112 re-creates the client record after the disconnect
+cleanup has run, so that record and its PKCS#11 session stay until the daemon
+restarts. It happens only in the rare race that used to abort the daemon, so a
+small leak replaces the crash.
+
 ## Build
 
 makepkg checks the tag signature, so it needs the key. A scratch GnuPG home
