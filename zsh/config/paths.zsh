@@ -22,6 +22,12 @@ fi
 # additional autocompletions
 fpath=($HOME/.dotfiles/zsh/config/fpath /opt/homebrew/share/zsh/site-functions /usr/local/share/zsh/site-functions /usr/share/zsh/vendor-completions $fpath)
 
+# Debian and Ubuntu's /etc/zsh/zshrc runs compinit before ours unless this is set.
+# It sees fewer completion files than zshrc's compinit, so the two rebuild
+# ~/.zcompdump in turn on every interactive start (about 1.5 s on dev-1 and dev-2).
+# zshrc still runs compinit. Arch and macOS never read this variable.
+skip_global_compinit=1
+
 # Go Definitions
 export GOPATH=$HOME/go
 GOLANG_BIN="$HOME/.local/go/bin:/usr/local/go/bin:/usr/lib/go/bin"
