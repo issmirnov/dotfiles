@@ -82,10 +82,6 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("LIBVA_DRIVER_NAME", "nvidia")
 hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 hl.env("NVD_BACKEND", "direct")                   -- hardware video decode via libva-nvidia-driver
--- agy keeps its login in a file, not the GNOME keyring, which can crash and come back
--- locked. This reaches what Hyprland starts directly (qs, Orca); zsh/config/paths.zsh
--- sets it for shells. See pkgbuilds/gnome-keyring/README.md.
-hl.env("AGY_CLI_FORCE_FILE_TOKEN_STORAGE", "true")
 
 ------------------------------------------------------------------------
 -- AUTOSTART (exec-once equivalents)

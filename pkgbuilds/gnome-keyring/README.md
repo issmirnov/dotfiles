@@ -86,13 +86,9 @@ less work.
 - gh keeps its login in `~/.config/gh/hosts.yml` (moved on 2026-12-26 with
   `gh auth login --insecure-storage`). git uses `gh auth git-credential` for
   github.com, so git needs no keyring either.
-- agy reads `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true`. `zsh/config/paths.zsh`
-  exports it for every zsh, which also covers Orca's agents (Orca takes their
-  environment from zsh). `hypr/hyprland.lua` sets it for what Hyprland starts
-  directly, such as qs and Orca. The bar's `i3/blocklets/ai_usage` passes it
-  on its own `agy usage` polls. In this mode agy 1.6.4 ignores the token its
-  keyring fallback wrote, so sign in once with the variable set:
-  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true agy`.
+- agy still uses the keyring. `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true` moves
+  it to a file, but in that mode agy 1.6.4 starts signed out and needs its own
+  sign-in, so setting it for the session waits until that sign-in is proven.
 - Codex keeps its login in `~/.codex/auth.json` already. Its MCP OAuth tokens
   need one local setting; see `codex/README.md`.
 

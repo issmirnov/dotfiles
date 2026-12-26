@@ -14,10 +14,6 @@ if [[ $OSTYPE == 'linux-gnu' ]]; then
   # sudo with no terminal (Claude Code `!` commands, launchers) asks through a fuzzel prompt
   # instead of failing. Set here because ~/.zshenv is the one file every zsh reads.
   export SUDO_ASKPASS="$DOT_BIN/sudo-askpass"
-  # agy (Antigravity CLI) keeps its login in a file instead of the GNOME keyring,
-  # which can crash and come back locked. Only where gnome-keyring is installed.
-  # Also set in hypr/hyprland.lua; see pkgbuilds/gnome-keyring/README.md.
-  if [[ -x /usr/bin/gnome-keyring-daemon ]]; then export AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true; fi
 elif [[ $OSTYPE == darwin* ]]; then
   TEX="/usr/local/texlive/2014/bin/universal-darwin"
   JAVA_BIN="/opt/homebrew/opt/openjdk@21/bin:/opt/homebrew/opt/openjdk@17/bin"

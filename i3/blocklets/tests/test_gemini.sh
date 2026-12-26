@@ -63,13 +63,12 @@ assert_eq "detail resets in range" "true" \
 # --- fetch through a fake agy, under qs's minimal environment (no ~/.local/bin on PATH) ---
 mkdir -p "$TMP/home/.local/bin" "$TMP/c2"
 at 0.95 0.92 > "$TMP/agy.json"
-printf '#!/bin/sh\nprintf "%%s " "$@" > "%s/agy.args"\nprintf "%%s" "$AGY_CLI_FORCE_FILE_TOKEN_STORAGE" > "%s/agy.filestore"\ncat "%s/agy.json"\n' "$TMP" "$TMP" "$TMP" > "$TMP/home/.local/bin/agy"
+printf '#!/bin/sh\nprintf "%%s " "$@" > "%s/agy.args"\ncat "%s/agy.json"\n' "$TMP" "$TMP" > "$TMP/home/.local/bin/agy"
 chmod +x "$TMP/home/.local/bin/agy"
 out=$(env -i HOME="$TMP/home" PATH=/usr/local/bin:/usr/bin AIUSAGE_CACHE_DIR="$TMP/c2" BLOCK_INSTANCE=gemini bash "$S")
 assert_eq "fetch: agy found in ~/.local/bin" "GM 5h 5% wk 8% ✅" "$(sed -n 1p <<<"$out")"
 assert_eq "fetch: live color"                "#00C853"          "$(sed -n 3p <<<"$out")"
 assert_eq "fetch: agy args (no log file)"    "--log-file /dev/null usage --json " "$(cat "$TMP/agy.args")"
-assert_eq "fetch: agy told to skip keyring"  "true" "$(cat "$TMP/agy.filestore")"
 assert_eq "fetch: response cached"           "true" "$(jq -e '.command.name == "usage"' "$TMP/c2/gemini.json")"
 
 # --- signed-out / failing agy: expired cache -> gray with the text kept; no cache -> "GM ?" ---
