@@ -28,6 +28,9 @@ alias emptytrash="sudo rm -rfv /Volumes/*/.Trashes; sudo rm -rfv ~/.Trash; sudo 
 alias zsh-reload="source ~/.zshrc"
 alias gld='cd ~/.dotfiles && git pull && git submodule update --init --recursive && zgen update && popd'
 alias c='cheat'
+# rg ~ ripgrep, smart-case like ag: ignores case unless the pattern has a
+# capital letter. Add -s for a case-sensitive search.
+alias rg='rg --smart-case'
 
 # Search through text of PDF's. Requires poppler.
 function pdfsearch() {
