@@ -4,7 +4,7 @@ fah # quick jump to directory, includes hidden folders
 fl # cd into the directory of the selected file (follow)
 fenv # search and print env variables
 cd.. # climb directory tree interactively
-vaf $query # search for query with ag, pipe to fzf then open in vim
+vaf $query # search for query with rg, pipe to fzf then open in vim
 
 # global file access
 show hosts # does global file search, then pipes to bat

@@ -1,5 +1,5 @@
 #!/bin/sh
-# POSIX-compliant utility installer for fzf, cheat, bat, and zoxide
+# POSIX-compliant utility installer for fzf, cheat, bat, ripgrep, and zoxide
 # Works on Alpine, FreeBSD, macOS, WSL, Linux, and Arch
 
 set -e
@@ -118,9 +118,12 @@ install_via_pkg_mgr() {
 # Get latest release from GitHub
 get_latest_release() {
     repo="$1"
-    curl -s "https://api.github.com/repos/$repo/releases/latest" | \
+    # Split on commas first: the API can return all of its JSON on one line.
+    curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | \
+        tr ',' '\n' | \
         grep '"tag_name":' | \
-        sed -E 's/.*"([^"]+)".*/\1/'
+        head -n 1 | \
+        sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/'
 }
 
 # Detect architecture
@@ -278,6 +281,87 @@ install_bat() {
     log_info "bat installed to ~/.local/bin"
 }
 
+# Install ripgrep
+install_ripgrep() {
+    if command_exists rg; then
+        log_warn "ripgrep is already installed"
+        return 0
+    fi
+
+    log_info "Installing ripgrep..."
+
+    # Use package manager only for macOS and Arch
+    if should_use_pkg_mgr; then
+        if install_via_pkg_mgr ripgrep ripgrep 2>/dev/null; then
+            log_info "ripgrep installed via package manager"
+            return 0
+        fi
+    fi
+
+    log_info "Installing ripgrep from GitHub releases..."
+    arch="$(detect_arch)"
+    # ripgrep tags have no "v" prefix, e.g. 16.0.0
+    version="$(get_latest_release BurntSushi/ripgrep)"
+
+    case "$(uname)" in
+        Linux)
+            # Static musl builds run on both glibc and musl systems
+            case "$arch" in
+                x86_64) target="x86_64-unknown-linux-musl" ;;
+                arm64) target="aarch64-unknown-linux-musl" ;;
+                *)
+                    log_error "Unsupported architecture for ripgrep: $arch"
+                    return 1
+                    ;;
+            esac
+            ;;
+        Darwin)
+            case "$arch" in
+                arm64) target="aarch64-apple-darwin" ;;
+                *) target="x86_64-apple-darwin" ;;
+            esac
+            ;;
+        FreeBSD)
+            log_error "Please install ripgrep manually on FreeBSD (pkg install ripgrep)"
+            return 1
+            ;;
+    esac
+
+    if [ -z "$version" ]; then
+        log_error "Could not look up the latest ripgrep release"
+        return 1
+    fi
+
+    name="ripgrep-${version}-${target}"
+    url="https://github.com/BurntSushi/ripgrep/releases/download/${version}/${name}.tar.gz"
+    tmpdir="$(mktemp -d)"
+    # main calls this as "install_ripgrep || ...", which turns off set -e in
+    # here, so each step must check the one before it.
+    if ! (
+        cd "$tmpdir" &&
+        curl -fsSL "$url" -o "${name}.tar.gz" &&
+        curl -fsSL "${url}.sha256" -o "${name}.tar.gz.sha256" &&
+        if command_exists sha256sum; then
+            sha256sum -c "${name}.tar.gz.sha256" >/dev/null
+        else
+            shasum -a 256 -c "${name}.tar.gz.sha256" >/dev/null
+        fi &&
+        tar xzf "${name}.tar.gz"
+    ); then
+        log_error "ripgrep download or checksum check failed; nothing installed"
+        rm -rf "$tmpdir"
+        return 1
+    fi
+    mkdir -p ~/.local/bin
+    if ! { cp "$tmpdir/${name}/rg" ~/.local/bin/rg && chmod +x ~/.local/bin/rg; }; then
+        log_error "Could not copy rg to ~/.local/bin"
+        rm -rf "$tmpdir"
+        return 1
+    fi
+    rm -rf "$tmpdir"
+    log_info "ripgrep installed to ~/.local/bin"
+}
+
 # Install zoxide
 install_zoxide() {
     if command_exists zoxide; then
@@ -396,6 +480,7 @@ main() {
     # Install each utility
     install_fzf || log_error "Failed to install fzf"
     install_bat || log_error "Failed to install bat"
+    install_ripgrep || log_error "Failed to install ripgrep"
     install_zoxide || log_error "Failed to install zoxide"
     install_cheat || log_error "Failed to install cheat"
 

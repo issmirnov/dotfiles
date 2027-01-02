@@ -13,6 +13,7 @@ A minimal, POSIX-compliant shell script to install essential CLI utilities acros
 
 - **fzf**: Command-line fuzzy finder
 - **bat**: Cat clone with syntax highlighting
+- **ripgrep** (`rg`): Fast recursive search that respects `.gitignore`
 - **zoxide**: Smarter cd command
 - **cheat**: Interactive cheatsheets
 

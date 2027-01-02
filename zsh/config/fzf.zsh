@@ -30,11 +30,11 @@ export FZF_DEFAULT_OPTS='
 
 if command -v fd > /dev/null; then
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
-elif command -v ag > /dev/null; then
-  export FZF_DEFAULT_COMMAND='(git ls-tree -r --name-only HEAD || ag --hidden --ignore .git -g "") 2> /dev/null'
+elif command -v rg > /dev/null; then
+  export FZF_DEFAULT_COMMAND='rg --files --hidden --glob "!.git" 2> /dev/null'
 else
   export FZF_DEFAULT_COMMAND='(git ls-tree -r --name-only HEAD || find . -path "*/\.*" -prune -o -type f -print -o -type l -print | sed s/^..//) 2> /dev/null'
-  echo "[FZF Module]: 'ag' and 'fd'  not found, falling back to 'find' (no hidden files)"
+  echo "[FZF Module]: 'fd' and 'rg' not found, falling back to 'find' (no hidden files)"
 fi
 
 # Set FZF fzf-file-widget to use the same options
@@ -111,16 +111,18 @@ function vfl() {
   [ -d "$file" ] && echo "Result is a directory, running cd" && cd "$file"
 }
 
-# Search through all files with ag, then open file at location
+# Search through all files with rg, then open file at location
 # Requires Vim to have https://github.com/wsdjeg/vim-fetch
 function vaf(){
   if [ !  "$*" ]; then
     echo "Usage: $0 search_term"
-    exit 1
+    return 1
   fi
   local file
+  # --no-ignore-vcs is ag's old -U: also search files .gitignore skips.
+  # rg drops line numbers and file names when piped, so ask for them.
   # Use --accept-nth to extract file:line instead of piping to cut
-  file=$(ag -U $* | fzf --select-1 --delimiter : --accept-nth '{1}:{2}' \
+  file=$(rg --no-ignore-vcs --smart-case --line-number --with-filename --no-heading $* | fzf --select-1 --delimiter : --accept-nth '{1}:{2}' \
     --ghost "Select match to edit...")
   [ -n "$file" ] && vim "$file"
 }
@@ -234,11 +236,10 @@ cd..(){
 # search source code, then pipe files with 10 line buffer into fzf preview using bat.
 # requirements:
 # - fzf: https://github.com/junegunn/fzf
-# - ag: https://github.com/ggreer/the_silver_searcher
+# - rg: https://github.com/BurntSushi/ripgrep
 # - bat: https://github.com/sharkdp/bat
 # Notes:
-#  - if you want to replace ag for rg feel free (https://blog.burntsushi.net/ripgrep/)
-#  - Same goes for bat, although ccat and others are definitely worse
+#  - bat could be swapped for ccat or similar, but they are definitely worse
 #  - the $ext extraction uses a ZSH specific text globber
 s(){
   local margin=5 # number of lines above and below search result.
@@ -247,7 +248,7 @@ s(){
   preview_cmd+='line=$(echo $search | cut -d':' -f 2 );'
   preview_cmd+='tail -n +$(( $(( $line - $margin )) > 0 ? $(($line-$margin)) : 0)) $file | head -n $(($margin*2+1)) |'
   preview_cmd+='bat --paging=never --color=always --style=full --file-name $file --highlight-line $(($margin+1))'
-  local full=$(ag "$*" \
+  local full=$(rg --smart-case --line-number --with-filename --no-heading -- "$*" \
     | fzf --select-1 --exit-0 \
       --wrap \
       --bind 'ctrl-/:toggle-wrap' \

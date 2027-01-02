@@ -12,7 +12,7 @@ set -o pipefail
 # set -o xtrace
 
 echo "installing core dependencies"
-apk add bash python3 build-base git zsh bat build-base fzf the_silver_searcher findutils-locate coreutils util-linux vim tmux
+apk add bash python3 build-base git zsh bat build-base fzf ripgrep findutils-locate coreutils util-linux vim tmux
 
 echo "Installing dotfiles"
 wget smirnov.link/d -O- | bash
