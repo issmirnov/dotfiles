@@ -327,22 +327,37 @@ install_ripgrep() {
             ;;
     esac
 
+    if [ -z "$version" ]; then
+        log_error "Could not look up the latest ripgrep release"
+        return 1
+    fi
+
     name="ripgrep-${version}-${target}"
     url="https://github.com/BurntSushi/ripgrep/releases/download/${version}/${name}.tar.gz"
     tmpdir="$(mktemp -d)"
-    cd "$tmpdir"
-    curl -fsSL "$url" -o "${name}.tar.gz"
-    curl -fsSL "${url}.sha256" -o "${name}.tar.gz.sha256"
-    if command_exists sha256sum; then
-        sha256sum -c "${name}.tar.gz.sha256" >/dev/null
-    else
-        shasum -a 256 -c "${name}.tar.gz.sha256" >/dev/null
+    # main calls this as "install_ripgrep || ...", which turns off set -e in
+    # here, so each step must check the one before it.
+    if ! (
+        cd "$tmpdir" &&
+        curl -fsSL "$url" -o "${name}.tar.gz" &&
+        curl -fsSL "${url}.sha256" -o "${name}.tar.gz.sha256" &&
+        if command_exists sha256sum; then
+            sha256sum -c "${name}.tar.gz.sha256" >/dev/null
+        else
+            shasum -a 256 -c "${name}.tar.gz.sha256" >/dev/null
+        fi &&
+        tar xzf "${name}.tar.gz"
+    ); then
+        log_error "ripgrep download or checksum check failed; nothing installed"
+        rm -rf "$tmpdir"
+        return 1
     fi
-    tar xzf "${name}.tar.gz"
     mkdir -p ~/.local/bin
-    cp "${name}/rg" ~/.local/bin/rg
-    chmod +x ~/.local/bin/rg
-    cd - >/dev/null
+    if ! { cp "$tmpdir/${name}/rg" ~/.local/bin/rg && chmod +x ~/.local/bin/rg; }; then
+        log_error "Could not copy rg to ~/.local/bin"
+        rm -rf "$tmpdir"
+        return 1
+    fi
     rm -rf "$tmpdir"
     log_info "ripgrep installed to ~/.local/bin"
 }
