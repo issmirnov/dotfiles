@@ -65,6 +65,13 @@ if [[ $OSTYPE == linux-* ]]; then
         alias upgrade='sudo yum upgrade'
         alias ins='sudo yum install'
         alias rem='sudo yum erase'
+    elif [[ $OSNAME == rocky || $OSNAME == almalinux || $OSNAME == rhel ]]; then
+        # EL 8 and later use dnf. Like yum, `dnf update` installs updates, so `update`
+        # uses check-update instead: a read-only list of what's available.
+        alias update='sudo dnf check-update'
+        alias upgrade='sudo dnf upgrade'
+        alias ins='sudo dnf install'
+        alias rem='sudo dnf remove'
     else
         echo "OS type not known: ${OSNAME}, system.zsh will not load some common aliases"
     fi
